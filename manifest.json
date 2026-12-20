@@ -1,0 +1,9 @@
+{
+  "name": "ez-vault",
+  "short_name": "ez-vault",
+  "display": "standalone",
+  "start_url": "./",
+  "background_color": "#0e4a4f",
+  "theme_color": "#0e4a4f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>ez-vault</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f0;--card:#fff;--fg:#222;--muted:#777;--line:#ccc;--accent:#2a6;--accent-fg:#fff;--on:#dff2e6;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#151716;--card:#202322;--fg:#e8e8e6;--muted:#9a9c9a;--line:#3a3d3c;--accent:#3b9;--accent-fg:#06200f;--on:#1e3a2a;--err:#ff8a80}}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,system-ui,sans-serif}
+.card{max-width:380px;margin:10vh auto 0;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+@media (max-width:420px){.card{margin:16px 12px 0}}
+h1{font-size:18px;margin:0 0 12px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 0}
+input,textarea{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:4px 0}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+button{font:inherit;font-size:14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);border-radius:6px;padding:6px 14px;margin:6px 6px 0 0;cursor:pointer}
+button.g{background:transparent;color:var(--accent)}
+button.link{border:0;background:none;color:var(--accent);padding:0;margin:0 14px 0 0;font-size:13px}
+button:disabled{opacity:.6;cursor:default}
+.list{margin:0 0 8px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.list:empty{display:none}
+.list>button{display:block;width:100%;margin:0;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--fg);padding:8px 10px}
+.list>button:last-child{border-bottom:0}
+.list>button[aria-pressed=true]{background:var(--on)}
+.muted,.list small{color:var(--muted);font-size:12px}
+/* Masked text fields: browsers offer to save whatever is typed into a password-type input. */
+.mask{-webkit-text-security:disc}
+.mask.shown{-webkit-text-security:none}
+.err{color:var(--err);font-size:13px;min-height:1em;margin:8px 0 0}
+.warn{border-left:3px solid var(--err);padding:4px 10px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+.bar button{margin:0 0 0 6px}
+/* Layout A: list beside details. Layout B: one column, the selected entry's details open under its row. */
+#vault{display:flex;align-items:flex-start}
+#side{flex:0 0 280px;padding:12px;border-right:1px solid var(--line);min-height:70vh}
+#detail{flex:1;min-width:0;padding:16px 20px}
+@media (max-width:600px){[data-layout=A] #vault{flex-wrap:wrap}[data-layout=A] #side{flex-basis:100%;min-height:0}}
+[data-layout=B] #vault{display:block;max-width:560px;margin:0 auto}
+[data-layout=B] #side{border:0;min-height:0}
+[data-layout=B] #detail{padding:4px 10px 10px;border-bottom:1px solid var(--line)}
+[data-layout=B] #detail h3{display:none}
+#detail h3{margin:0 0 8px}
+.f{margin:8px 0;overflow-wrap:anywhere}
+.f b{display:block;font-size:12px;font-weight:normal;color:var(--muted)}
+.f button,#detail>button{padding:2px 10px;font-size:13px}
+.f button{margin:0 0 0 8px}
+.mono{font-family:ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.notes{white-space:pre-wrap}
+#banner,#notice{margin:12px 16px}
+#banner button,#notice button{margin:0 0 0 8px;padding:2px 10px;font-size:13px}
+fieldset{border:1px solid var(--line);border-radius:6px;margin:8px 0;padding:6px 10px}
+.cols{display:flex;gap:12px}
+.cols>div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+input[type=radio]{width:auto;margin:0 6px 0 0}
+dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:20px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px}
+dialog::backdrop{background:#0007}
+.scroll{overflow:auto;max-height:40vh}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+footer{text-align:center;margin:16px 0}
+</style>
+</head>
+<body>
+<section id="unlock" class="card" hidden>
+  <h1>Vault</h1>
+  <div id="recents" class="list"></div>
+  <label id="phone-pick" hidden>Vault file <input id="file" type="file"></label>
+  <form id="unlock-form">
+    <input id="pass" type="text" class="mask" placeholder="Passphrase" aria-label="Passphrase" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button id="unlock-btn">Unlock</button>
+  </form>
+  <p id="msg" class="err" role="alert"></p>
+  <p><button id="open-other" class="link w" type="button">Open another vault…</button><button id="new" class="link w" type="button">New vault</button></p>
+  <p class="muted">Locks itself after 5 minutes idle.</p>
+</section>
+
+<section id="create" class="card w" hidden>
+  <h1>New vault</h1>
+  <form id="create-form">
+    <label>Name <input id="new-name" required autocomplete="off" spellcheck="false"></label>
+    <label>Passphrase (suggested) <input id="new-pass" type="text" class="mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button id="new-show" class="link" type="button" aria-controls="new-pass">Show</button>
+    <label>Type it again <input id="new-pass2" type="text" class="mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <p id="new-msg" class="err" role="alert"></p>
+    <div id="create-btns"><button id="create-btn">Choose a folder…</button><button id="new-cancel" class="g" type="button">Cancel</button></div>
+  </form>
+  <div id="created" hidden>
+    <p class="warn">Write this passphrase on your break-glass sheet now. Nobody can recover it.</p>
+    <button id="created-ok" type="button">I've written it down</button>
+  </div>
+</section>
+
+<section id="vault-view" hidden>
+  <header class="bar">
+    <span><b id="vault-name"></b> <small id="vault-file" class="muted"></small></span>
+    <span><span id="status" class="muted" role="status"></span><button id="add" class="g w" type="button">+ New</button><button id="import" class="g w" type="button">Import</button><button id="chpass" class="g w" type="button">Passphrase</button><button id="layout" class="g" type="button"></button><button id="lock" class="g" type="button">Lock</button></span>
+  </header>
+  <p id="banner" class="warn" role="alert" hidden></p>
+  <div id="notice" class="warn" role="alert" hidden></div>
+  <main id="vault">
+    <div id="side">
+      <input id="search" type="search" aria-label="Search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p id="hint" class="muted">Type, press Enter to copy the secret, done. The copied secret clears from the clipboard after 30 seconds.</p>
+      <div id="results" class="list"></div>
+    </div>
+    <div id="detail"></div>
+  </main>
+
+  <dialog id="edit-dlg" class="w"><form id="edit-form">
+    <h1 id="edit-h">Edit entry</h1>
+    <label>Title <input id="e-title" autocomplete="off" spellcheck="false"></label>
+    <label>Username <input id="e-username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Secret <textarea id="e-secret" class="mask" rows="2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+    <button id="e-show" class="link" type="button" aria-controls="e-secret">Show</button><button id="e-gen" class="link" type="button">Generate</button>
+    <label>Web address <input id="e-url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Notes <textarea id="e-notes" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
+    <label>Tag <input id="e-tag" list="tags" autocomplete="off" spellcheck="false"></label>
+    <datalist id="tags"><option value="login"><option value="note"><option value="API key"><option value="license"></datalist>
+    <p><button>Done</button><button class="g" type="button" data-close>Cancel</button></p>
+  </form></dialog>
+
+  <dialog id="imp-dlg" class="w"><form id="imp-form">
+    <h1>Import accounts</h1>
+    <p class="muted">Paste a list or CSV with the columns title, username, url, notes. A header row is optional. Secrets aren't imported.</p>
+    <textarea id="imp-text" rows="6" aria-label="Accounts to import" autocomplete="off" spellcheck="false"></textarea>
+    <div id="imp-errors" class="err"></div>
+    <div class="scroll"><table id="imp-table"></table></div>
+    <button id="imp-add" disabled>Add 0 entries</button><button class="g" type="button" data-close>Cancel</button>
+  </form></dialog>
+
+  <dialog id="cp-dlg" class="w"><form id="cp-form">
+    <h1>Change passphrase</h1>
+    <label>New passphrase (suggested) <input id="cp-pass" type="text" class="mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button id="cp-show" class="link" type="button" aria-controls="cp-pass">Show</button>
+    <label>Type it again <input id="cp-pass2" type="text" class="mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <p id="cp-msg" class="err" role="alert"></p>
+    <div id="cp-btns"><button id="cp-btn">Change passphrase</button><button class="g" type="button" data-close>Cancel</button></div>
+    <div id="cp-done" hidden>
+      <p class="warn">Write this passphrase on your break-glass sheet now. Nobody can recover it.</p>
+      <button type="button" data-close>I've written it down</button>
+    </div>
+  </form></dialog>
+
+  <dialog id="mg-dlg" class="w"><form id="mg-form">
+    <h1>Merge</h1>
+    <p id="mg-note" class="warn" hidden></p>
+    <p id="mg-sum"></p>
+    <div id="mg-body" class="scroll"></div>
+    <p id="mg-msg" class="err" role="alert"></p>
+    <button id="mg-ok">Confirm</button><button id="mg-cancel" class="g" type="button" data-close>Cancel</button>
+  </form></dialog>
+
+  <dialog id="pp-dlg" class="w"><form id="pp-form">
+    <h1 id="pp-h"></h1>
+    <input id="pp-pass" type="text" class="mask" aria-label="Passphrase" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <p id="pp-msg" class="err" role="alert"></p>
+    <button id="pp-btn">Continue</button><button class="g" type="button" data-close>Cancel</button>
+  </form></dialog>
+</section>
+
+<footer class="muted">ez-vault <span id="ver"></span></footer>
+<script src="eff-words.js"></script>
+<script src="vault-core.js"></script>
+<script src="version.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
